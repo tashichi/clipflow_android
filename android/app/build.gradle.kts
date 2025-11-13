@@ -39,6 +39,34 @@ android {
     }
 }
 
+dependencies {
+    // ExoPlayer for video playback
+    implementation("androidx.media3:media3-exoplayer:1.2.0")
+    implementation("androidx.media3:media3-ui:1.2.0")
+
+    // JSON serialization
+    implementation("com.google.code.gson:gson:2.10.1")
+
+    // CameraX for camera functionality
+    val cameraxVersion = "1.3.0"
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-video:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
+
+    // Material Design Components
+    implementation("com.google.android.material:material:1.11.0")
+
+    // AndroidX Core and AppCompat
+    implementation("androidx.core:core-ktx:1.12.0")
+    implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+
+    // Kotlin standard library (if not already included)
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.0.0")
+}
+
 flutter {
     source = "../.."
 }
