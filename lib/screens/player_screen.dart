@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
-import 'dart:io';
+import 'package:flutter/services.dart';
 import '../models/project.dart';
 import '../managers/project_manager.dart';
 
@@ -19,9 +18,12 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
-  VideoPlayerController? _controller;
   bool _isLoading = true;
   String? _errorMessage;
+  String? _compositionPath;
+  int? _viewId;
+  MethodChannel? _playerChannel;
+  bool _isPlaying = true;
   final ProjectManager _projectManager = ProjectManager();
 
   @override
@@ -32,7 +34,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> _initializePlayer() async {
     try {
-      // iOS版と同じ：createCompositionで統合動画を作成
+      // MediaComposer で統合動画を作成（シームレス再生のため）
       print('Creating composition for project: ${widget.project.name}');
       final compositionPath = await _projectManager.createComposition(widget.project);
 
@@ -44,19 +46,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
         return;
       }
 
-      // 統合された動画を再生
-      _controller = VideoPlayerController.file(File(compositionPath));
-      await _controller!.initialize();
-      
       setState(() {
+        _compositionPath = compositionPath;
         _isLoading = false;
       });
 
-      // 自動再生開始（iOS版と同じ）
-      _controller!.play();
-      
-      // ループ再生（iOS版と同じ）
-      _controller!.setLooping(true);
+      print('Composition ready: $_compositionPath');
 
     } catch (e) {
       print('Player initialization error: $e');
@@ -69,7 +64,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
-    _controller?.dispose();
+    _playerChannel = null;
     super.dispose();
   }
 
@@ -139,23 +134,34 @@ class _PlayerScreenState extends State<PlayerScreen> {
       );
     }
 
-    if (_isLoading || _controller == null) {
+    if (_isLoading || _compositionPath == null) {
       return const Center(
         child: CircularProgressIndicator(),
       );
     }
 
-    // iOS版と同じ：統合された動画を再生
+    // ExoPlayer を使ってシームレスに再生
     return Center(
       child: AspectRatio(
-        aspectRatio: _controller!.value.aspectRatio,
-        child: VideoPlayer(_controller!),
+        aspectRatio: 9 / 16, // 縦画面動画
+        child: AndroidView(
+          viewType: 'com.clipflow/exoplayer',
+          creationParams: {
+            'videoPath': _compositionPath,
+          },
+          creationParamsCodec: const StandardMessageCodec(),
+          onPlatformViewCreated: (int id) {
+            _viewId = id;
+            _playerChannel = MethodChannel('com.clipflow/exoplayer_$id');
+            print('ExoPlayer view created: $id');
+          },
+        ),
       ),
     );
   }
 
   Widget _buildControls() {
-    if (_controller == null || !_controller!.value.isInitialized) {
+    if (_compositionPath == null || _playerChannel == null) {
       return const SizedBox(height: 100);
     }
 
@@ -166,18 +172,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
         children: [
           IconButton(
             icon: Icon(
-              _controller!.value.isPlaying ? Icons.pause : Icons.play_arrow,
+              _isPlaying ? Icons.pause : Icons.play_arrow,
               color: Colors.white,
               size: 48,
             ),
-            onPressed: () {
-              setState(() {
-                if (_controller!.value.isPlaying) {
-                  _controller!.pause();
-                } else {
-                  _controller!.play();
-                }
-              });
+            onPressed: () async {
+              try {
+                final result = await _playerChannel!.invokeMethod('togglePlayPause');
+                setState(() {
+                  _isPlaying = result as bool;
+                });
+              } catch (e) {
+                print('Toggle play/pause error: $e');
+              }
             },
           ),
         ],
