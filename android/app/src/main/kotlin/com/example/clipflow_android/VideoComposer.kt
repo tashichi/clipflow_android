@@ -112,47 +112,57 @@ class VideoComposer(private val context: Context) {
     }
     
     private fun copyTrack(
-        extractor: MediaExtractor, 
-        trackIndex: Int, 
-        muxer: MediaMuxer, 
+        extractor: MediaExtractor,
+        trackIndex: Int,
+        muxer: MediaMuxer,
         muxerTrackIndex: Int,
         baseTimeUs: Long
     ): Long {
         extractor.selectTrack(trackIndex)
         extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-        
+
         val bufferInfo = MediaCodec.BufferInfo()
         val buffer = java.nio.ByteBuffer.allocate(1024 * 1024)
-        
+
         var sampleCount = 0
         var maxTimeUs = 0L
-        
+        var previousTimeUs = 0L
+        var lastFrameDuration = 0L
+
         while (true) {
             val sampleSize = extractor.readSampleData(buffer, 0)
             if (sampleSize < 0) break
-            
+
             val sampleTime = extractor.sampleTime
             if (sampleTime < 0) {
                 extractor.advance()
                 continue
             }
-            
+
             bufferInfo.offset = 0
             bufferInfo.size = sampleSize
             bufferInfo.presentationTimeUs = sampleTime + baseTimeUs
             bufferInfo.flags = extractor.sampleFlags
-            
+
+            // フレーム長を計算（ギャップレス再生のため）
+            if (sampleCount > 0) {
+                lastFrameDuration = sampleTime - previousTimeUs
+            }
+
             maxTimeUs = maxOf(maxTimeUs, sampleTime)
-            
+            previousTimeUs = sampleTime
+
             muxer.writeSampleData(muxerTrackIndex, buffer, bufferInfo)
             sampleCount++
-            
+
             extractor.advance()
         }
-        
-        println("VideoComposer: Copied $sampleCount samples, duration: $maxTimeUs us")
+
+        // 最後のフレーム長を含めた正確な duration を返す
+        val totalDuration = maxTimeUs + lastFrameDuration
+        println("VideoComposer: Copied $sampleCount samples, duration: $maxTimeUs us, lastFrameDuration: $lastFrameDuration us, totalDuration: $totalDuration us")
         extractor.unselectTrack(trackIndex)
-        
-        return maxTimeUs
+
+        return totalDuration
     }
 }
