@@ -97,6 +97,17 @@ class _MainViewState extends State<MainView> {
               _currentScreen = AppScreen.projects;
             });
           },
+          onNavigateToPlayer: () async {
+            // 撮影後にPlayerScreenへ遷移
+            await _projectManager.loadProjects();
+            final updatedProject = _projectManager.projects.firstWhere(
+              (p) => p.id == _selectedProject!.id,
+            );
+            setState(() {
+              _selectedProject = updatedProject;
+              _currentScreen = AppScreen.player;
+            });
+          },
         );
       case AppScreen.player:
         return PlayerScreen(

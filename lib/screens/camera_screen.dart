@@ -9,11 +9,13 @@ import '../managers/project_manager.dart';
 class CameraScreen extends StatefulWidget {
   final Project project;
   final VoidCallback onBack;
+  final VoidCallback? onNavigateToPlayer;
 
   const CameraScreen({
     super.key,
     required this.project,
     required this.onBack,
+    this.onNavigateToPlayer,
   });
 
   @override
@@ -161,9 +163,18 @@ class _CameraScreenState extends State<CameraScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Segment ${currentProject.segments.length} recorded (${(fileSize / 1024).toStringAsFixed(0)} KB)'),
-            duration: const Duration(seconds: 1),
+            duration: const Duration(milliseconds: 800),
           ),
         );
+
+        // 最初のセグメント録画後、自動的にPlayerScreenへ遷移
+        if (currentProject.segments.length == 1 && widget.onNavigateToPlayer != null) {
+          Future.delayed(const Duration(milliseconds: 900), () {
+            if (mounted) {
+              widget.onNavigateToPlayer!();
+            }
+          });
+        }
       }
     } catch (e) {
       print('Stop recording error: $e');
