@@ -7,6 +7,12 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import java.io.File
 
+/**
+ * ビデオクリップを表すデータクラス
+ * @param filePath ビデオファイルのパス
+ */
+data class VideoClip(val filePath: String)
+
 class VideoComposer(private val context: Context) {
     
     fun composeVideos(inputPaths: List<String>, outputPath: String): Boolean {
@@ -152,7 +158,44 @@ class VideoComposer(private val context: Context) {
         
         println("VideoComposer: Copied $sampleCount samples, duration: $maxTimeUs us")
         extractor.unselectTrack(trackIndex)
-        
+
         return maxTimeUs
+    }
+
+    /**
+     * 複数のビデオセグメントを1つのファイルに物理的に統合
+     *
+     * @param segments 統合するビデオクリップのリスト
+     * @return 統合されたビデオファイルのパス
+     * @throws Exception 統合に失敗した場合
+     */
+    fun mergeSegmentsIntoSingleVideo(segments: List<VideoClip>): String {
+        println("VideoComposer: Starting merge of ${segments.size} segments")
+
+        // 入力ファイルパスのリストを作成
+        val inputPaths = segments.map { it.filePath }
+
+        // 出力ファイルパスを生成
+        val outputDir = context.cacheDir
+        val outputFile = File(outputDir, "seamless_merged.mp4")
+        val outputPath = outputFile.absolutePath
+
+        // 既存のファイルが存在する場合は削除
+        if (outputFile.exists()) {
+            println("VideoComposer: Deleting existing merged file")
+            outputFile.delete()
+        }
+
+        // composeVideos メソッドを使用して統合
+        val success = composeVideos(inputPaths, outputPath)
+
+        if (!success) {
+            throw Exception("Failed to merge video segments")
+        }
+
+        println("VideoComposer: Successfully merged ${segments.size} segments into $outputPath")
+        println("VideoComposer: Output file size: ${outputFile.length()} bytes")
+
+        return outputPath
     }
 }

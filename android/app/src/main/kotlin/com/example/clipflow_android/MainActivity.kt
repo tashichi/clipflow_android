@@ -11,19 +11,38 @@ class MainActivity: FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
-            if (call.method == "composeVideos") {
-                val inputPaths = call.argument<List<String>>("inputPaths")
-                val outputPath = call.argument<String>("outputPath")
-                
-                if (inputPaths != null && outputPath != null) {
-                    val composer = VideoComposer(applicationContext)
-                    val success = composer.composeVideos(inputPaths, outputPath)
-                    result.success(success)
-                } else {
-                    result.error("INVALID_ARGUMENTS", "Missing arguments", null)
+            when (call.method) {
+                "composeVideos" -> {
+                    val inputPaths = call.argument<List<String>>("inputPaths")
+                    val outputPath = call.argument<String>("outputPath")
+
+                    if (inputPaths != null && outputPath != null) {
+                        val composer = VideoComposer(applicationContext)
+                        val success = composer.composeVideos(inputPaths, outputPath)
+                        result.success(success)
+                    } else {
+                        result.error("INVALID_ARGUMENTS", "Missing arguments", null)
+                    }
                 }
-            } else {
-                result.notImplemented()
+                "mergeSegments" -> {
+                    val inputPaths = call.argument<List<String>>("inputPaths")
+
+                    if (inputPaths != null) {
+                        try {
+                            val composer = VideoComposer(applicationContext)
+                            val segments = inputPaths.map { VideoClip(it) }
+                            val outputPath = composer.mergeSegmentsIntoSingleVideo(segments)
+                            result.success(outputPath)
+                        } catch (e: Exception) {
+                            result.error("MERGE_FAILED", e.message, null)
+                        }
+                    } else {
+                        result.error("INVALID_ARGUMENTS", "Missing inputPaths", null)
+                    }
+                }
+                else -> {
+                    result.notImplemented()
+                }
             }
         }
     }
