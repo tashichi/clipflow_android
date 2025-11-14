@@ -1,30 +1,33 @@
 package com.example.clipflow_android
 
-import io.flutter.embedding.android.FlutterActivity
-import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Button
+import android.widget.LinearLayout
+import androidx.appcompat.app.AppCompatActivity
 
-class MainActivity: FlutterActivity() {
-    private val CHANNEL = "com.clipflow/video_composer"
-    
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-        
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
-            if (call.method == "composeVideos") {
-                val inputPaths = call.argument<List<String>>("inputPaths")
-                val outputPath = call.argument<String>("outputPath")
-                
-                if (inputPaths != null && outputPath != null) {
-                    val composer = VideoComposer(applicationContext)
-                    val success = composer.composeVideos(inputPaths, outputPath)
-                    result.success(success)
-                } else {
-                    result.error("INVALID_ARGUMENTS", "Missing arguments", null)
-                }
-            } else {
-                result.notImplemented()
+class MainActivity : AppCompatActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // シンプルなUIをプログラムで作成
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 32, 32, 32)
+        }
+
+        val playButton = Button(this).apply {
+            text = "動画を再生"
+            textSize = 18f
+            setOnClickListener {
+                // PlayerActivityを起動
+                val intent = Intent(this@MainActivity, PlayerActivity::class.java)
+                startActivity(intent)
             }
         }
+
+        layout.addView(playButton)
+        setContentView(layout)
     }
 }

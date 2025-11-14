@@ -7,8 +7,45 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import java.io.File
 
+data class VideoClip(
+    val filePath: String,
+    val startTimeMs: Long = 0,
+    val endTimeMs: Long = -1  // -1 means use full duration
+)
+
 class VideoComposer(private val context: Context) {
-    
+
+    /**
+     * 複数のビデオクリップを1つのファイルに物理統合
+     * @param segments 統合するビデオクリップのリスト
+     * @return 出力ファイルパス（成功時）、null（失敗時）
+     */
+    fun mergeSegmentsIntoSingleVideo(segments: List<VideoClip>): String? {
+        if (segments.isEmpty()) {
+            println("VideoComposer: No segments to merge")
+            return null
+        }
+
+        // 出力ファイルパス
+        val outputDir = File(context.filesDir, "videos")
+        outputDir.mkdirs()
+        val outputPath = File(outputDir, "seamless_merged.mp4").absolutePath
+
+        // VideoClipからファイルパスのリストに変換
+        val inputPaths = segments.map { it.filePath }
+
+        // 既存のcomposeVideos関数を使用して統合
+        val success = composeVideos(inputPaths, outputPath)
+
+        return if (success) {
+            println("VideoComposer: Successfully merged ${segments.size} segments to $outputPath")
+            outputPath
+        } else {
+            println("VideoComposer: Failed to merge segments")
+            null
+        }
+    }
+
     fun composeVideos(inputPaths: List<String>, outputPath: String): Boolean {
         var muxer: MediaMuxer? = null
         
