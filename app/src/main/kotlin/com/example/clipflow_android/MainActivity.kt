@@ -140,9 +140,12 @@ fun ClipFlowApp(
     onCompose: () -> Boolean
 ) {
     var isRecording by remember { mutableStateOf(false) }
+    var isFlashlightOn by remember { mutableStateOf(false) }
     var clipCount by remember { mutableStateOf(0) }
     var recordingTime by remember { mutableStateOf(0) }
-    var statusMessage by remember { mutableStateOf("Ready") }
+    var isLoading by remember { mutableStateOf(false) }
+    var toastMessage by remember { mutableStateOf<String?>(null) }
+    var showToast by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -157,137 +160,272 @@ fun ClipFlowApp(
         }
     }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+    // Toast auto-hide after 1.5 seconds
+    LaunchedEffect(showToast) {
+        if (showToast) {
+            delay(1500)
+            showToast = false
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Main content
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
         ) {
-            Text(
-                text = "ClipFlow",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Header
+                Header(
+                    projectName = "Project 1",
+                    currentSegment = clipCount + 1,
+                    totalSegments = 5,
+                    onBackClick = { /* Handle back navigation */ }
+                )
 
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // Recording indicator
-            Box(
-                modifier = Modifier
-                    .size(200.dp)
-                    .background(
-                        if (isRecording) Color.Red.copy(alpha = 0.3f) else Color.Gray.copy(alpha = 0.1f),
-                        shape = MaterialTheme.shapes.large
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Video preview area (Black background)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .background(Color.Black),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Camera preview will be added here later
                     if (isRecording) {
                         Text(
-                            text = "RECORDING",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "REC ${String.format("%.1fs", recordingTime / 1000.0)}",
+                            style = MaterialTheme.typography.titleLarge,
                             color = Color.Red
-                        )
-                        Text(
-                            text = String.format("%.1fs", recordingTime / 1000.0),
-                            style = MaterialTheme.typography.bodyLarge
                         )
                     } else {
                         Text(
-                            text = "Ready",
-                            style = MaterialTheme.typography.titleMedium
+                            text = "Preview",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Color.Gray
                         )
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // Clip counter
-            Text(
-                text = "Clips recorded: $clipCount",
-                style = MaterialTheme.typography.bodyLarge
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Status message
-            Text(
-                text = statusMessage,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary
-            )
-
-            Spacer(modifier = Modifier.height(48.dp))
-
-            // Record button
-            Button(
-                onClick = {
-                    if (!isRecording) {
-                        val success = onStartRecording()
-                        if (success) {
-                            isRecording = true
-                            statusMessage = "Recording..."
-                        } else {
-                            statusMessage = "Failed to start recording"
-                        }
-                    } else {
-                        scope.launch {
-                            val clipPath = onStopRecording()
-                            isRecording = false
-                            if (clipPath != null) {
-                                clipCount++
-                                statusMessage = "Clip saved: $clipCount"
+                // Bottom controls
+                BottomControls(
+                    isRecording = isRecording,
+                    isFlashlightOn = isFlashlightOn,
+                    onFlashlightToggle = { isFlashlightOn = !isFlashlightOn },
+                    onRecordClick = {
+                        if (!isRecording) {
+                            val success = onStartRecording()
+                            if (success) {
+                                isRecording = true
                             } else {
-                                statusMessage = "Failed to save clip"
+                                toastMessage = "Failed to start recording"
+                                showToast = true
+                            }
+                        } else {
+                            scope.launch {
+                                isLoading = true
+                                val clipPath = onStopRecording()
+                                isRecording = false
+                                isLoading = false
+                                if (clipPath != null) {
+                                    clipCount++
+                                    toastMessage = "Clip saved!"
+                                    showToast = true
+
+                                    // Auto-compose when 5 clips are recorded
+                                    if (clipCount >= 5) {
+                                        isLoading = true
+                                        val success = onCompose()
+                                        isLoading = false
+                                        if (success) {
+                                            toastMessage = "Compose complete!"
+                                            showToast = true
+                                            clipCount = 0
+                                        } else {
+                                            toastMessage = "Compose failed"
+                                            showToast = true
+                                        }
+                                    }
+                                } else {
+                                    toastMessage = "Failed to save clip"
+                                    showToast = true
+                                }
                             }
                         }
                     }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isRecording) Color.Red else MaterialTheme.colorScheme.primary
-                )
-            ) {
-                Text(
-                    text = if (isRecording) "STOP RECORDING" else "START RECORDING",
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Compose button
-            Button(
-                onClick = {
-                    scope.launch {
-                        statusMessage = "Composing videos..."
-                        val success = onCompose()
-                        if (success) {
-                            statusMessage = "Videos composed successfully!"
-                            clipCount = 0
-                        } else {
-                            statusMessage = "Failed to compose (need at least 2 clips)"
-                        }
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                enabled = clipCount >= 2 && !isRecording
-            ) {
-                Text(
-                    text = "COMPOSE VIDEOS",
-                    style = MaterialTheme.typography.titleMedium
                 )
             }
         }
+
+        // Loading overlay
+        if (isLoading) {
+            LoadingOverlay()
+        }
+
+        // Toast message
+        if (showToast && toastMessage != null) {
+            Toast(
+                message = toastMessage!!,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 100.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun Header(
+    projectName: String,
+    currentSegment: Int,
+    totalSegments: Int,
+    onBackClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Back button
+        TextButton(onClick = onBackClick) {
+            Text(
+                text = "< Back",
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        // Project name
+        Text(
+            text = projectName,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        // Segment counter
+        Text(
+            text = "$currentSegment / $totalSegments",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.tertiary
+        )
+    }
+}
+
+@Composable
+fun BottomControls(
+    isRecording: Boolean,
+    isFlashlightOn: Boolean,
+    onFlashlightToggle: () -> Unit,
+    onRecordClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 32.dp, horizontal = 24.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Flashlight button (left)
+        IconButton(
+            onClick = onFlashlightToggle,
+            modifier = Modifier.size(60.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .background(
+                        color = if (isFlashlightOn)
+                            MaterialTheme.colorScheme.tertiary
+                        else
+                            Color.Gray,
+                        shape = MaterialTheme.shapes.medium
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "💡",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+            }
+        }
+
+        // Record button (center, large)
+        IconButton(
+            onClick = onRecordClick,
+            modifier = Modifier.size(90.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .background(
+                        color = if (isRecording) Color.Red else Color.White,
+                        shape = androidx.compose.foundation.shape.CircleShape
+                    )
+                    .then(
+                        if (!isRecording) {
+                            Modifier.padding(8.dp)
+                        } else {
+                            Modifier
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (!isRecording) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                color = Color.Red,
+                                shape = androidx.compose.foundation.shape.CircleShape
+                            )
+                    )
+                }
+            }
+        }
+
+        // Right spacer (same size as left button for balance)
+        Spacer(modifier = Modifier.size(60.dp))
+    }
+}
+
+@Composable
+fun LoadingOverlay() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.7f)),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(60.dp),
+            color = MaterialTheme.colorScheme.primary,
+            strokeWidth = 6.dp
+        )
+    }
+}
+
+@Composable
+fun Toast(
+    message: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        tonalElevation = 8.dp
+    ) {
+        Text(
+            text = message,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (message.contains("success", ignoreCase = true) ||
+                       message.contains("saved", ignoreCase = true) ||
+                       message.contains("complete", ignoreCase = true))
+                MaterialTheme.colorScheme.tertiary
+            else
+                MaterialTheme.colorScheme.onSurface
+        )
     }
 }

@@ -2,10 +2,14 @@ package com.example.clipflow_android.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
-
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+// iOS-style color scheme
+val Background = Color.Black
+val Surface = Color(0xFF1C1C1E)          // Dark gray surface
+val AccentOrange = Color(0xFFFF9500)      // iOS orange
+val RecordingRed = Color.Red              // Recording indicator
+val SuccessGreen = Color.Green            // Success toast
+val SegmentYellow = Color.Yellow          // Segment information
+val LightOn = Color.Yellow                // Flashlight ON
+val LightOff = Color.Gray                 // Flashlight OFF
+val TextPrimary = Color.White             // Primary text
+val TextSecondary = Color(0xFFAAAAAA)     // Secondary text

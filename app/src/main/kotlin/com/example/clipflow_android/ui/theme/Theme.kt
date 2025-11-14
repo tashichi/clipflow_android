@@ -16,38 +16,48 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = AccentOrange,
+    secondary = TextSecondary,
+    tertiary = SegmentYellow,
+    background = Background,
+    surface = Surface,
+    onPrimary = TextPrimary,
+    onSecondary = TextPrimary,
+    onTertiary = Background,
+    onBackground = TextPrimary,
+    onSurface = TextPrimary,
+    error = RecordingRed
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
+    primary = AccentOrange,
+    secondary = TextSecondary,
+    tertiary = SegmentYellow,
+    background = Background,
+    surface = Surface,
+    onPrimary = TextPrimary,
+    onSecondary = TextPrimary,
+    onTertiary = Background,
+    onBackground = TextPrimary,
+    onSurface = TextPrimary,
+    error = RecordingRed
 )
 
 @Composable
 fun ClipFlowTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    darkTheme: Boolean = true,  // Always dark mode for iOS-style
+    dynamicColor: Boolean = false,  // Disable dynamic colors
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
+    // Always use dark color scheme for iOS-style appearance
+    val colorScheme = DarkColorScheme
 
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.primary.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            window.statusBarColor = Background.toArgb()
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
         }
     }
 
